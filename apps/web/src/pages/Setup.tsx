@@ -3,7 +3,7 @@ import request from 'graphql-request'
 import { Link2, LockKeyhole, User } from 'lucide-react'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { z } from 'zod'
@@ -44,6 +44,7 @@ async function getNumberUsers(endpointURL: string) {
 
 export function SetupPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
 
   const [active, setActive] = useState(0)
   const nextStep = () => setActive((current) => (current < 3 ? current + 1 : current))
@@ -163,9 +164,11 @@ export function SetupPage() {
 
       toast.success(t('notifications.login succeeded'))
 
+      // Navigate before updating tokenAtom so HashRouter remounts at '/'
+      // instead of resetting SetupPage back to step 0 when QueryProvider
+      // recreates its keyed subtree.
+      navigate('/')
       tokenAtom.set(token)
-
-      nextStep()
     } catch (err) {
       toast.error((err as Error).message)
     }

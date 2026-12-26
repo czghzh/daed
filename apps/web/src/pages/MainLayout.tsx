@@ -14,18 +14,24 @@ export function MainLayout() {
   const initialize = useInitialize()
 
   useEffect(() => {
-    initialize()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
     // Skip authentication check in mock mode
-    if (isMockMode()) return
+    if (isMockMode()) {
+      initialize()
+      return
+    }
 
     if (!endpointURL || !token) {
       navigate('/setup')
+      return
     }
+
+    initialize()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpointURL, navigate, token])
+
+  if (!isMockMode() && (!endpointURL || !token)) {
+    return null
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-pattern">
