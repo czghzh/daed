@@ -11,29 +11,9 @@ all: clean daed
 clean:
 	rm -rf dist && rm -rf apps/web/dist && rm -f daed
 
-## Begin Git Submodules
-.gitmodules.d.mk: .gitmodules Makefile
-	@set -e && \
-	submodules=$$(grep '\[submodule "' .gitmodules | cut -d'"' -f2 | tr '\n' ' ' | tr ' \n' '\n' | sed 's/$$/\/.git/g') && \
-	echo "submodule_ready=$${submodules}" > $@
-
--include .gitmodules.d.mk
-
-$(submodule_ready): .gitmodules.d.mk
-ifdef SKIP_SUBMODULES
-	@echo "Skipping submodule update"
-else
-	git submodule update --init --recursive -- "$$(dirname $@)" && \
-	touch $@
-endif
-
-submodule submodules: $(submodule_ready)
-	@if [ -z "$(submodule_ready)" ]; then \
-		rm -f .gitmodules.d.mk; \
-		echo "Failed to generate submodules list. Please try again."; \
-		exit 1; \
-	fi
-## End Git Submodules
+# Remove stale submodule handling; wing and dae-core are vendored in-tree.
+submodule submodules:
+	@true
 
 ## Begin Web
 PFLAGS ?=
