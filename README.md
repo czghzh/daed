@@ -62,6 +62,31 @@ Try daed directly in your browser without installation:
 
 Please refer to the [Quick Start Guide](./docs/getting-started.md) to start using daed right away!
 
+## 📦 OpenWrt / ImmortalWrt 一键安装（本仓库修复版）
+
+本 fork 已整合 `dae-wing`（`b089b568`）与 `dae-core v2.1.3`，并修复了 Linux 6.18 Clang 22+ eBPF 校验失败、`conn_state_map` 泄漏（`#1187`）、`nodeLatencyCache` 无界增长及峰值堆内存归还等问题。
+
+在开启了 **BTF（`CONFIG_DEBUG_INFO_BTF=y`）** 与 **BPF LSM** 的 OpenWrt / ImmortalWrt 路由器终端（`aarch64/arm64` 或 `x86_64/amd64`）直接执行：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
+```
+
+如果路由器直连 GitHub 较慢，可附加加速镜像前缀：
+
+```sh
+wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | GH_MIRROR="https://gh-proxy.com/" sh
+```
+
+脚本（[install/install-openwrt.sh](./install/install-openwrt.sh)）会自动完成：
+1. 通过 `apk` 或 `opkg` 安装 `luci-app-daed` 与 `luci-i18n-daed-zh-cn`（含所需 `kmod` 与 `geodata`）；
+2. 从本仓库 [Releases](https://github.com/czghzh/daed/releases) 下载对应架构二进制并做 `SHA256SUMS` 校验后替换 `/usr/bin/daed`；
+3. 自动建立 `/etc/daed/{geoip,geosite}.dat` 软链接（不覆盖已有自定义文件）；
+4. 检测到总内存 `≤ 600 MiB` 时自动在 `/etc/init.d/daed` 写入 `GOMEMLIMIT=75MiB`，并将 `/etc/daed` 加入 `/etc/sysupgrade.conf`；
+5. 启用并启动服务，随后可访问 `http://<路由器IP>:2023`。
+
+> ⚠️ 平时执行 `apk upgrade` 时请勿将 `daed` 升级回源里的旧包，否则会被重新覆盖；若不慎覆盖，重新执行一次上面的安装命令即可。
+
 ## 🐳 Docker Deployment
 
 Pull the prebuilt image:
