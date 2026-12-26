@@ -2,15 +2,18 @@
 # One-line installer for czghzh/daed on OpenWrt / ImmortalWrt routers.
 # Usage:
 #   wget -qO- https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
+# Or via GitHub mirror (recommended in mainland China):
+#   wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
 # Optional environment variables:
 #   DAED_TAG=v2.1.3-czghzh.1   Release tag to install
-#   GH_MIRROR=https://...      Optional URL prefix before https://github.com/...
+#   GH_MIRROR=https://...      Force a specific URL prefix before https://github.com/...
 
 set -eu
 
 REPO="czghzh/daed"
 DAED_TAG="${DAED_TAG:-v2.1.3-czghzh.1}"
 GH_MIRROR="${GH_MIRROR:-}"
+DEFAULT_MIRRORS="https://gh-proxy.com/ https://ghproxy.net/"
 
 log() {
 	printf '[daed-install] %s\n' "$*"
@@ -21,18 +24,22 @@ fail() {
 	exit 1
 }
 
-fetch() {
+fetch_once() {
 	url="$1"
 	dest="$2"
 	if command -v curl >/dev/null 2>&1; then
-		curl -fSL --connect-timeout 15 --retry 3 -o "$dest" "$url"
+		curl -fSL --connect-timeout 10 --max-time 180 --retry 2 -o "$dest" "$url"
 	elif command -v uclient-fetch >/dev/null 2>&1; then
-		uclient-fetch -q -O "$dest" "$url"
+		uclient-fetch -T 15 -O "$dest" "$url"
 	elif command -v wget >/dev/null 2>&1; then
-		wget -q -O "$dest" "$url"
+		wget -T 15 -O "$dest" "$url"
 	else
 		fail "No curl, uclient-fetch, or wget found"
 	fi
+}
+
+is_hex64() {
+	printf '%s' "$1" | grep -Eq '^[0-9a-fA-F]{64}$'
 }
 
 [ "$(id -u)" -eq 0 ] || fail "Please run as root"
@@ -66,7 +73,7 @@ else
 	fail "Neither apk nor opkg found"
 fi
 
-# Step 2: Download fixed daed binary and verify SHA-256.
+# Step 2: Download fixed daed binary with automatic mirror fallback and SHA-256 check.
 TMP_DIR="$(mktemp -d /tmp/daed-install.XXXXXX)"
 cleanup() {
 	rm -rf "$TMP_DIR"
@@ -74,16 +81,64 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-BASE_URL="${GH_MIRROR}https://github.com/${REPO}/releases/download/${DAED_TAG}"
-log "Downloading ${ASSET} (${DAED_TAG})..."
-fetch "${BASE_URL}/SHA256SUMS" "${TMP_DIR}/SHA256SUMS"
-fetch "${BASE_URL}/${ASSET}" "${TMP_DIR}/${ASSET}"
+ORIG_BASE="https://github.com/${REPO}/releases/download/${DAED_TAG}"
+if [ -n "$GH_MIRROR" ]; then
+	PREFIXES="$GH_MIRROR"
+else
+	PREFIXES="__DIRECT__ $DEFAULT_MIRRORS"
+fi
 
-WANT_SHA="$(awk -v f="$ASSET" '$2 == f {print $1; exit}' "${TMP_DIR}/SHA256SUMS")"
-[ -n "$WANT_SHA" ] || fail "Checksum entry for ${ASSET} not found in SHA256SUMS"
-GOT_SHA="$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{print $1}')"
-[ "$GOT_SHA" = "$WANT_SHA" ] || fail "SHA256 mismatch for ${ASSET}: got ${GOT_SHA}, want ${WANT_SHA}"
-log "SHA256 verified: ${GOT_SHA}"
+WANT_SHA=""
+ACTIVE_TOKEN="__DIRECT__"
+for token in $PREFIXES; do
+	prefix="$token"
+	[ "$prefix" = "__DIRECT__" ] && prefix=""
+	sha_url="${prefix}${ORIG_BASE}/SHA256SUMS"
+	log "Fetching SHA256SUMS from ${sha_url}..."
+	rm -f "${TMP_DIR}/SHA256SUMS"
+	if fetch_once "$sha_url" "${TMP_DIR}/SHA256SUMS"; then
+		candidate="$(awk -v f="$ASSET" '$2 == f {print $1; exit}' "${TMP_DIR}/SHA256SUMS" 2>/dev/null || true)"
+		if is_hex64 "$candidate"; then
+			WANT_SHA="$candidate"
+			ACTIVE_TOKEN="$token"
+			break
+		fi
+		log "Invalid SHA256SUMS content from ${sha_url}, trying next source..."
+	else
+		log "Failed to fetch SHA256SUMS from ${sha_url}, trying next source..."
+	fi
+done
+
+[ -n "$WANT_SHA" ] || fail "Failed to fetch valid SHA256SUMS from all sources"
+
+DOWNLOAD_OK=0
+# Prefer the source that already succeeded for SHA256SUMS, then fall back if needed.
+ORDERED_TOKENS="$ACTIVE_TOKEN"
+for token in $PREFIXES; do
+	[ "$token" = "$ACTIVE_TOKEN" ] && continue
+	ORDERED_TOKENS="$ORDERED_TOKENS $token"
+done
+
+for token in $ORDERED_TOKENS; do
+	prefix="$token"
+	[ "$prefix" = "__DIRECT__" ] && prefix=""
+	bin_url="${prefix}${ORIG_BASE}/${ASSET}"
+	log "Downloading ${ASSET} (${DAED_TAG}) from ${bin_url}..."
+	rm -f "${TMP_DIR}/${ASSET}"
+	if fetch_once "$bin_url" "${TMP_DIR}/${ASSET}"; then
+		GOT_SHA="$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{print $1}')"
+		if [ "$GOT_SHA" = "$WANT_SHA" ]; then
+			log "SHA256 verified: ${GOT_SHA}"
+			DOWNLOAD_OK=1
+			break
+		fi
+		log "SHA256 mismatch from ${bin_url} (got ${GOT_SHA}, want ${WANT_SHA}), trying next source..."
+	else
+		log "Download failed from ${bin_url}, trying next source..."
+	fi
+done
+
+[ "$DOWNLOAD_OK" -eq 1 ] || fail "Failed to download verified ${ASSET} from all sources"
 
 # Step 3: Stop running service and install verified binary atomically.
 if [ -x /etc/init.d/daed ]; then

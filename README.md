@@ -66,16 +66,16 @@ Please refer to the [Quick Start Guide](./docs/getting-started.md) to start usin
 
 本 fork 已整合 `dae-wing`（`b089b568`）与 `dae-core v2.1.3`，并修复了 Linux 6.18 Clang 22+ eBPF 校验失败、`conn_state_map` 泄漏（`#1187`）、`nodeLatencyCache` 无界增长及峰值堆内存归还等问题。
 
-在开启了 **BTF（`CONFIG_DEBUG_INFO_BTF=y`）** 与 **BPF LSM** 的 OpenWrt / ImmortalWrt 路由器终端（`aarch64/arm64` 或 `x86_64/amd64`）直接执行：
+在开启了 **BTF（`CONFIG_DEBUG_INFO_BTF=y`）** 与 **BPF LSM** 的 OpenWrt / ImmortalWrt 路由器终端（`aarch64/arm64` 或 `x86_64/amd64`）直接执行（推荐国内宽带使用带镜像加速的版本，脚本内部下载二进制时也会自动回退到可用镜像并做 SHA-256 校验）：
+
+```sh
+wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
+```
+
+如果网络可直连 GitHub，也可以直接执行：
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
-```
-
-如果路由器直连 GitHub 较慢，可附加加速镜像前缀：
-
-```sh
-wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | GH_MIRROR="https://gh-proxy.com/" sh
 ```
 
 脚本（[install/install-openwrt.sh](./install/install-openwrt.sh)）会自动完成：
