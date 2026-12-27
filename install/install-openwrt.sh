@@ -11,7 +11,7 @@
 set -eu
 
 REPO="czghzh/daed"
-DAED_TAG="${DAED_TAG:-v2.1.3-czghzh.2}"
+DAED_TAG="${DAED_TAG:-v2.1.3-czghzh.3}"
 GH_MIRROR="${GH_MIRROR:-}"
 DEFAULT_MIRRORS="https://gh-proxy.com/ https://ghproxy.net/"
 

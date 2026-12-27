@@ -94,10 +94,7 @@ func maxRuntimeHistoryBuckets() int {
 }
 
 func currentRuntimeStatsStore() *runtimeStats {
-	if active := activeRuntimeStats.Load(); active != nil {
-		return active
-	}
-	return globalRuntimeStats
+	return activeRuntimeStats.Load()
 }
 
 func publishRuntimeStatsStore(s *runtimeStats) {
@@ -197,18 +194,7 @@ func (s *runtimeStats) record(upload uint64, download uint64) {
 // share of the window and under-reports it. Snapshot still rotates as a guard
 // for the case where the sampler has not started yet.
 func startRuntimeStatsSampler(store *runtimeStats) {
-	if store == nil {
-		return
-	}
-	runtimeStatsSamplerOnce.Do(func() {
-		go func() {
-			ticker := time.NewTicker(RuntimeSampleInterval)
-			defer ticker.Stop()
-			for now := range ticker.C {
-				store.advanceBucket(now)
-			}
-		}()
-	})
+	// Background traffic stats sampling is intentionally disabled.
 }
 
 var runtimeStatsSamplerOnce sync.Once
@@ -359,8 +345,8 @@ func timeFromUnixNano(unixNano int64) time.Time {
 }
 
 func (c *ControlPlane) runtimeStatsStore() *runtimeStats {
-	if c == nil || c.runtimeStats == nil {
-		return globalRuntimeStats
+	if c == nil {
+		return nil
 	}
 	return c.runtimeStats
 }
@@ -374,17 +360,17 @@ func (c *ControlPlane) runtimeDownloadRecorder() func(int64) {
 }
 
 func (c *ControlPlane) recordUploadTraffic(n int64) {
-	if n <= 0 {
+	if n <= 0 || c == nil || c.runtimeStats == nil {
 		return
 	}
-	c.runtimeStatsStore().record(uint64(n), 0)
+	c.runtimeStats.record(uint64(n), 0)
 }
 
 func (c *ControlPlane) recordDownloadTraffic(n int64) {
-	if n <= 0 {
+	if n <= 0 || c == nil || c.runtimeStats == nil {
 		return
 	}
-	c.runtimeStatsStore().record(0, uint64(n))
+	c.runtimeStats.record(0, uint64(n))
 }
 
 func (c *ControlPlane) SnapshotRuntimeStats(windowSec int, maxPoints int) RuntimeStatsSnapshot {

@@ -884,10 +884,8 @@ func NewControlPlaneWithContextOptions(
 	log.Infof("Memory usage after routing build: Alloc=%vMiB, Sys=%vMiB, HeapObjects=%v",
 		m.Alloc/1024/1024, m.Sys/1024/1024, m.HeapObjects)
 
-	// Rotate the traffic buckets on a fixed cadence so the forwarding path never
-	// reads the clock to record a byte. Safe to call per generation: it starts
-	// one goroutine per process over the process-lifetime store.
-	startRuntimeStatsSampler(processRuntimeStatsStore())
+	// Disable background runtime traffic stats sampling in daed to avoid periodic
+	// ticker wakeups and history ring-buffer overhead on routers.
 
 	// Transfer every dialer, group health registration and the shared transport
 	// cache namespace into structured runtime ownership. The constructor's
@@ -914,7 +912,7 @@ func NewControlPlaneWithContextOptions(
 	plane = &ControlPlane{
 		log:          log,
 		directDialer: directDialer,
-		runtimeStats: processRuntimeStatsStore(),
+		runtimeStats: nil,
 
 		memoryStats:   newMemoryStats(),
 		processCPU:    newProcessCPUStats(),
@@ -2464,9 +2462,7 @@ func (c *ControlPlane) activatePreparedRuntime() error {
 		return nil
 	}
 
-	c.publishRuntimeStats()
 	if err := c.StartPreparedDNSListener(); err != nil {
-		c.unpublishRuntimeStats()
 		return err
 	}
 	return nil
@@ -3208,7 +3204,6 @@ func (c *ControlPlane) Close() (err error) {
 
 	c.closeOnce.Do(func() {
 		c.unpublishActiveControlPlane()
-		c.unpublishRuntimeStats()
 		if c.cancel != nil {
 			c.cancel()
 		}
