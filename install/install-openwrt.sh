@@ -3,9 +3,9 @@
 # Usage:
 #   wget -qO- https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
 # Or via GitHub mirror (recommended in mainland China):
-#   wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
+#   wget -qO- https://v4.gh-proxy.org/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
 # Optional environment variables:
-#   DAED_TAG=v2.1.3-czghzh.2   Release tag to install
+#   DAED_TAG=v2.1.3-czghzh.3   Release tag to install
 #   GH_MIRROR=https://...      Force a specific URL prefix before https://github.com/...
 
 set -eu
@@ -13,7 +13,7 @@ set -eu
 REPO="czghzh/daed"
 DAED_TAG="${DAED_TAG:-v2.1.3-czghzh.3}"
 GH_MIRROR="${GH_MIRROR:-}"
-DEFAULT_MIRRORS="https://gh-proxy.com/ https://ghproxy.net/"
+DEFAULT_MIRRORS="https://v4.gh-proxy.org/ https://ghproxy.net/"
 
 log() {
 	printf '[daed-install] %s\n' "$*"

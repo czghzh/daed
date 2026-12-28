@@ -69,7 +69,7 @@ Please refer to the [Quick Start Guide](./docs/getting-started.md) to start usin
 在开启了 **BTF（`CONFIG_DEBUG_INFO_BTF=y`）** 与 **BPF LSM** 的 OpenWrt / ImmortalWrt 路由器终端（`aarch64/arm64` 或 `x86_64/amd64`）直接执行（推荐国内宽带使用带镜像加速的版本，脚本内部下载二进制时也会自动回退到可用镜像并做 SHA-256 校验）：
 
 ```sh
-wget -qO- https://gh-proxy.com/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
+wget -qO- https://v4.gh-proxy.org/https://raw.githubusercontent.com/czghzh/daed/main/install/install-openwrt.sh | sh
 ```
 
 如果网络可直连 GitHub，也可以直接执行：
